@@ -217,8 +217,8 @@ pub fn size(bytes: u64) -> String {
 }
 
 impl Facts {
-    /// `ada, 6 years of releases`
-    pub fn who(&self) -> String {
+    /// The name to hold somebody to, with the people behind a CI job.
+    pub fn publisher_name(&self) -> String {
         let mut name = self.publisher.name.clone().unwrap_or("unknown".to_string());
         if self.publisher.from_ci || name == "GitHub Actions" {
             let team: Vec<_> = self.publisher.team.iter().take(2).cloned().collect();
@@ -229,6 +229,12 @@ impl Facts {
         if self.publisher.proof == Proof::Claimed {
             name = format!("not proven, it says {name}");
         }
+        name
+    }
+
+    /// `ada, first release 6 years ago`
+    pub fn who(&self) -> String {
+        let name = self.publisher_name();
         match self.publisher.first_release {
             Some(first) => format!(
                 "{name}, first release {} ago",

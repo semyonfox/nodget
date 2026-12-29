@@ -200,7 +200,7 @@ All matched files use Prettier code style!
 
 ### Connect over MCP
 
-To give an agent Nodget as an MCP server with the same answers and no approve tool:
+To give an agent Nodget as an MCP server with the same answers and no approve tool. Builds newer than 0.5.0 also have `check` and `trust`, see [Using Nodget from an agent](agents.md#check-and-trust):
 
 ```bash
 claude mcp add nodget -- nodget mcp

@@ -17,11 +17,12 @@ the people who own the computer and the decision.
 1. **A name is never enough to run code.** Nodget first turns it into exact
    files: a version, every dependency and a hash for each.
 2. **A yes covers those files.** Not the name, not the next version. A later
-   version needs a new yes, or one that explicitly covers routine updates.
+   version needs a new yes, or trust, which explicitly covers routine updates.
 3. **Looking runs nothing.** Search, inspect, plan and preview never start a
    tool or its install scripts.
 4. **The same answer for everyone.** A person, a script, an agent over MCP and
-   the local page get the same facts. An agent cannot approve.
+   the local page get the same facts. An agent can trust an ordinary tool in one
+   project, on the record. Anything unusual waits for a person.
 5. **What worked keeps working.** An approved tool starts offline. An update
    keeps the version before it. A failed install leaves the old one in place.
 6. **Claims are shown as claims.** A publisher's name or a description comes

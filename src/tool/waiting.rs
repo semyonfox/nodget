@@ -7,11 +7,12 @@ use serde_json::json;
 use super::{
     adapter::Options,
     ask,
-    decisions::{self, Decision, Scope, Via},
+    decisions::{Scope, Via},
     flow::{self, Session},
     home::{self, Home},
     model::Weight,
     plan::{Action, Plan, Standing},
+    trust,
 };
 use crate::{
     contract::{Stop, StopCode, answer},
@@ -113,15 +114,21 @@ fn approve_one(session: &Session, id: &str) -> Result<String> {
         Standing::NeedsApproval => {}
     }
     if !ask::at_terminal() {
-        return Err(Stop::new(
-            StopCode::NeedsApproval,
-            "only a person at a terminal, the local page, or a rule can approve a plan",
-        )
-        .with("plan", id)
-        .into());
+        let mut message =
+            "only a person at a terminal, the local page, or a rule can approve a plan".to_string();
+        if let Some(agent) = ask::agent() {
+            message.push_str(&format!(
+                ". This shell belongs to {agent}, so use a terminal of your own"
+            ));
+        }
+        let mut stop = Stop::new(StopCode::NeedsApproval, message).with("plan", id);
+        if judged.agent_may_trust() {
+            stop = stop.next(format!("nodget trust {id}"));
+        }
+        return Err(stop.into());
     }
     let scope = ask::ask(&plan, &judged).inspect_err(|_| plan.discard(&session.home))?;
-    decisions::record(&session.home, &Decision::new(&plan, scope, Via::Terminal))?;
+    trust::record(&session.home, &plan, scope, Via::Terminal, None)?;
     Ok("you approved it just now".to_string())
 }
 
@@ -140,7 +147,7 @@ pub fn say_yes(id: &str, safe_updates: bool) -> Result<String> {
             } else {
                 Scope::Exact
             };
-            decisions::record(&session.home, &Decision::new(&plan, scope, Via::Page))?;
+            trust::record(&session.home, &plan, scope, Via::Page, None)?;
         }
     }
     if plan.action == Action::Install {

@@ -63,6 +63,9 @@ pub struct RuleFile {
     /// whether `--yes` counts as an approval. Only your own file can say so
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub yes_flag: Option<bool>,
+    /// whether an agent may trust a tool with nothing unusual, for one project
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub agent_trust: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache_limit_mb: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -237,6 +240,10 @@ impl Rules {
         self.user.yes_flag == Some(true) && self.files().all(|file| file.yes_flag != Some(false))
     }
 
+    pub fn agents_may_trust(&self) -> bool {
+        self.files().all(|file| file.agent_trust != Some(false))
+    }
+
     pub fn is_off(&self, origin: Origin) -> bool {
         self.files()
             .any(|file| file.off.iter().any(|name| name == origin.as_str()))
@@ -340,6 +347,11 @@ impl Rules {
     pub fn always_asks(&self, tool: &str) -> bool {
         self.files()
             .any(|file| last_match(file, tool).is_some_and(|rule| rule.answer == Answer::Ask))
+    }
+
+    /// Someone wrote a rule about this very tool.
+    pub fn names(&self, tool: &str) -> bool {
+        self.files().any(|file| last_match(file, tool).is_some())
     }
 
     /// The one source allowed to answer for a name, if you bound it. A project

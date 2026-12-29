@@ -24,9 +24,27 @@ pub fn page_is_open() {
     PAGE.store(true, Ordering::Relaxed);
 }
 
-/// Someone is there to read and to answer here.
+/// What agents set in the shells they start, and their names.
+const AGENTS: [(&str, &str); 6] = [
+    ("CLAUDECODE", "claude-code"),
+    ("CODEX_THREAD_ID", "codex"),
+    ("CURSOR_AGENT", "cursor"),
+    ("GEMINI_CLI", "gemini-cli"),
+    ("OPENCODE", "opencode"),
+    ("AI_AGENT", "an agent"),
+];
+
+pub fn agent() -> Option<&'static str> {
+    AGENTS
+        .iter()
+        .find(|(variable, _)| std::env::var_os(variable).is_some_and(|value| !value.is_empty()))
+        .map(|(_, name)| *name)
+}
+
+/// Someone is there to read and to answer here. Some agents run commands in a
+/// terminal of their own, where a question would wait for ever.
 pub fn at_terminal() -> bool {
-    !json_mode() && io::stdin().is_terminal() && io::stderr().is_terminal()
+    !json_mode() && agent().is_none() && io::stdin().is_terminal() && io::stderr().is_terminal()
 }
 
 /// The question was asked and answered on the local page.
@@ -59,6 +77,9 @@ pub fn rows(plan: &Plan, judged: &Judged) -> Vec<(&'static str, String)> {
         }
         _ if contents.commands.len() > 1 => rows.push(("Command", command.clone())),
         _ => {}
+    }
+    for (name, script) in &facts.install_scripts {
+        rows.push(("Script", format!("{name}: {script}")));
     }
     rows.push(("Reach", plan.reach().to_string()));
     if !plan.args.is_empty() {
@@ -119,7 +140,7 @@ fn described(verb: &str, plan: &Plan, judged: &Judged) -> String {
     match &plan.since {
         Some(version) => {
             lines.push(format!(
-                "Different from {}, which you approved:",
+                "Different from {}, which was approved here:",
                 terminal_safe(&short_version(version))
             ));
             if plan.changes.is_empty() {
@@ -191,15 +212,24 @@ pub fn ask(plan: &Plan, judged: &Judged) -> Result<Scope> {
 pub const YES_IS_NOT_ENOUGH: &str = "--yes is not an approval here. ";
 
 pub fn needs_approval(plan: &Plan, judged: &Judged, said_yes: bool) -> NodgetError {
+    let why = if judged.agent_may_trust() {
+        "holds no surprise, but nobody has trusted it here yet".to_string()
+    } else {
+        let concerns: Vec<_> = judged.concerns.iter().map(|one| &*one.text).collect();
+        format!("needs a person's approval: {}", concerns.join(". "))
+    };
     let mut stop = Stop::new(
         StopCode::NeedsApproval,
         format!(
-            "{}{} needs a person's approval. Nothing ran",
+            "{}{} {why}. Nothing ran",
             if said_yes { YES_IS_NOT_ENOUGH } else { "" },
             plan.pinned()
         ),
-    )
-    .next(format!("nodget approve {}", plan.id));
+    );
+    if judged.agent_may_trust() {
+        stop = stop.next(format!("nodget trust {}", plan.id));
+    }
+    stop = stop.next(format!("nodget approve {}", plan.id));
     if let serde_json::Value::Object(fields) = plan.document(judged) {
         for (key, value) in fields {
             if !matches!(key.as_str(), "schema" | "next" | "package_list") {

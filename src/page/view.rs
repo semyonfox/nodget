@@ -179,7 +179,7 @@ fn approvals_table(approvals: &Value) -> Markup {
                     tr {
                         th scope="row" { (text(row, "tool")) }
                         td { (text(row, "version")) }
-                        td { @if text(row, "scope") == "exact" { "this version" } @else { "this and routine updates" } }
+                        td { @if text(row, "scope") == "exact" { "this version" } @else { "this and routine updates" } @if text(row, "via") == "agent" { ", one project, by " (text(row, "who")) } }
                         td { (text(row, "at").split('T').next().unwrap_or_default()) }
                         td { (button("forget", text(row, "tool"), text(row, "tool"), "Forget", "plain")) }
                     }
@@ -217,6 +217,7 @@ fn settings(rules: &Value) -> Markup {
     html! {
         div.grid {
             (choice("default", "A tool you have not approved", text(rules, "default"), &[("ask", "Ask me"), ("deny", "Refuse it"), ("allow", "Allow it")]))
+            (choice("agent-trust", "Agents may trust ordinary tools in one project", on(rules["agent_trust"].as_bool().unwrap_or(true)), &[("on", "Yes"), ("off", "No, only people")]))
             (choice("yes-flag", "Scripts may approve with --yes", on(rules["yes_flag"].as_bool().unwrap_or(false)), &[("on", "Yes"), ("off", "No, only people")]))
             (choice("engine", "What unpacks npm tools", rules["engine"].as_str().unwrap_or("auto"), &[("auto", "The fastest here"), ("npm", "npm"), ("bun", "Bun"), ("pnpm", "pnpm")]))
             (number("wait-hours", "Hours to wait before using a new release", rules["min_age_hours"].as_u64().unwrap_or(24)))

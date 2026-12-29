@@ -90,6 +90,22 @@ environment variables. `--no-network` removes the network too. It can still
 change the folder it was started in. When the system does not allow a sandbox,
 the tool does not start.
 
+## Check and trust
+
+```bash
+nodget check npm:prettier            # one line, --details for the rest
+nodget trust npm:prettier            # asks once, then it runs everywhere
+nodget trust                         # everything that is trusted, and by whom
+nodget trust --forget npm:prettier
+```
+
+Trust covers a tool and its routine updates, like the answer `a` above, and both
+are kept in `~/.config/nodget/trust.toml`. An agent can trust an ordinary tool for
+one project. [Using Nodget from an agent](agents.md#check-and-trust) has the
+limits.
+
+`check` also answers for libraries, before `nodget add`.
+
 ## Plan, approve, apply
 
 For when the one who asks is not the one who decides:
@@ -171,6 +187,7 @@ nodget rules set wait-hours 72
 | `default` | `allow`, `ask` or `refuse` when no rule fits | `ask` |
 | `wait-hours` | How old a release has to be | 24 |
 | `yes-flag` | Whether `--yes` counts as an approval. Only your own file can switch it on | off |
+| `agent-trust` | Whether an agent may trust an ordinary tool for one project | on |
 | `cache-limit-mb` | Space for files no installed tool needs | 5000 |
 | `engine` | `npm`, `bun` or `pnpm` for npm tools, or `auto` | `auto` |
 | `shared-cache` | Address of a Nodget registry to get npm files from, or `off` | off |
@@ -261,7 +278,7 @@ tools have their own copy and keep working.
 | --- | --- | --- |
 | `~/.nodget` | Installed tools, approvals, plans | `NODGET_HOME` |
 | `~/.cache/nodget` | Downloads and search lists | `NODGET_CACHE_DIR` |
-| `~/.config/nodget` | Rules and catalogs | `NODGET_RULES` |
+| `~/.config/nodget` | Rules, trust and catalogs | `NODGET_RULES` |
 
 Tool folders are read-only, so a tool cannot change itself. To delete one by
 hand, run `chmod -R u+w` on it first.

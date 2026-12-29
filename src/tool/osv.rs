@@ -134,9 +134,11 @@ pub fn note(tool: &ToolRef, resolved: &mut Resolved, rules: &Rules) {
         Ok(None) => return,
         Err(error) => {
             report::detail(crate::render_error(&error));
-            resolved.facts.limits.push(
-                "osv.dev did not answer, so nobody checked for known security problems".to_string(),
-            );
+            resolved.facts.notices.push(Notice::new(
+                "unchecked",
+                Weight::Warn,
+                "osv.dev did not answer, so nobody checked for malware or known security problems",
+            ));
             return;
         }
     };

@@ -23,7 +23,7 @@ mod unpacked;
 pub use packument::{Packument, Registry};
 
 use super::{
-    adapter::{Options, choose_command},
+    adapter::{Options, command_for},
     engine,
     files::FileCache,
     model::{Contents, FilePin, Notice, Resolved, Runtime, Weight, platform},
@@ -88,7 +88,7 @@ pub fn resolve(
 
     let commands: Vec<String> = root.commands(name).into_keys().collect();
     let short = name.rsplit('/').next().unwrap_or(name);
-    let command = choose_command(tool, &commands, short, options.command.as_deref())?;
+    let command = command_for(tool, &commands, short, options)?;
     let mut facts = facts::gather(&packument, &root.version, &lock, cache, options)?;
     facts.notices.splice(0..0, choice.notices);
     if registry.is_stand_in() {

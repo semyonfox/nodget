@@ -6,6 +6,7 @@ mod review;
 mod search;
 mod share;
 mod tools;
+mod trust;
 
 use exec::ExecCommand;
 use search::SearchCommand;
@@ -26,7 +27,7 @@ use crate::{
     about = "Find, check and run developer tools from npm, PyPI and Git. You approve exact files once."
 )]
 #[command(
-    after_help = "Start here:\n  nodget search \"pdf to markdown\"\n  nodget run npm:prettier -- --check README.md\n  nodget run pypi:ruff -- check .\n  nodget run github:owner/repo@v1.0.0\n  nodget install npm:prettier\n\nFor agents and scripts:\n  nodget plan run npm:prettier --json -- --check README.md\n  nodget apply p_0123456789abcdef\n  nodget capabilities\n\nExit codes: 10 needs a person's approval, 11 refused by a rule, 12 name not found or unclear, 13 cannot run here, 14 changed since the plan, or the plan is over a day old, 15 source unreachable, 16 wrong hash, 17 busy."
+    after_help = "Start here:\n  nodget search \"pdf to markdown\"\n  nodget run npm:prettier -- --check README.md\n  nodget run pypi:ruff -- check .\n  nodget run github:owner/repo@v1.0.0\n  nodget install npm:prettier\n\nFor agents and scripts:\n  nodget check npm:prettier\n  nodget run --trust npm:prettier -- --check README.md\n  nodget plan run npm:prettier --json -- --check README.md\n  nodget apply p_0123456789abcdef\n  nodget capabilities\n\nExit codes: 10 needs a yes first, 11 refused by a rule, 12 name not found or unclear, 13 cannot run here, 14 changed since the plan, or the plan is over a day old, 15 source unreachable, 16 wrong hash, 17 busy."
 )]
 pub struct Cli {
     /// Answer with one JSON document on standard output and never ask a question. What a tool prints stays as it is.
@@ -91,7 +92,7 @@ enum Command {
 
     /// Serve Nodget to an agent over MCP, on standard input and output.
     #[command(
-        after_help = "Add it to an agent:\n  claude mcp add nodget -- nodget mcp\n  codex mcp add nodget -- nodget mcp\n\nIt offers the same commands with the same answers. It cannot approve anything."
+        after_help = "Add it to an agent:\n  claude mcp add nodget -- nodget mcp\n  codex mcp add nodget -- nodget mcp\n\nIt offers the same commands with the same answers. It can trust an ordinary tool for one project, and cannot approve anything else."
     )]
     Mcp,
 
