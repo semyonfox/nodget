@@ -31,7 +31,8 @@ fn agent(pc: &Computer, folder: &str, args: &[&str]) -> (i32, Value) {
 #[test]
 fn an_agents_trust_holds_in_its_project_until_something_changes() {
     let pc = untouched();
-    pc.registry.publish("greeter-tool", "1.0.0", json!({}));
+    pc.registry
+        .publish_as("greeter-tool", "1.0.0", json!({}), "ada", 500);
     let work = |args: &[&str]| agent(&pc, "work", args);
 
     let (code, check) = work(&["check", "npm:greeter-tool"]);
