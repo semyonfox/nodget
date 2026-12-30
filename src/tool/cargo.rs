@@ -17,7 +17,7 @@ use crate::{
 };
 
 use super::{
-    adapter::{Options, choose_command},
+    adapter::{Options, command_for},
     clean,
     files::FileCache,
     folder::{Prepared, Start},
@@ -355,7 +355,7 @@ pub fn resolve(tool: &ToolRef, options: &Options, cache: &FileCache) -> Result<R
     let mut notices = Vec::new();
     let version = choose(tool, options, &answer.versions, &mut notices)?;
     let commands: Vec<String> = version.bin_names.iter().flatten().cloned().collect();
-    let command = choose_command(tool, &commands, &tool.name, options.command.as_deref())?;
+    let command = command_for(tool, &commands, &tool.name, options)?;
     let digest = format!("sha256:{}", version.checksum);
     let root = FilePin {
         name: format!("{}@{}", tool.name, version.num),

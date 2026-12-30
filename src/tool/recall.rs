@@ -77,7 +77,7 @@ pub fn check(home: &Home, resolved: &Resolved) -> Result<()> {
                     format!(": {}", terminal_safe(why))
                 };
                 eprintln!(
-                    "note: {} was withdrawn after you approved it{why}. Your copy still works",
+                    "note: {} was withdrawn after it was approved here{why}. Your copy still works",
                     terminal_safe(&what)
                 );
                 recall.told = now;
@@ -87,7 +87,7 @@ pub fn check(home: &Home, resolved: &Resolved) -> Result<()> {
         Standing::Harmful(why) => {
             return Err(Stop::new(
                 StopCode::Refused,
-                format!("{what} did not start, because it was found harmful after you approved it: {why}"),
+                format!("{what} did not start, because it was found harmful after it was approved here: {why}"),
             )
             .next(format!("nodget approvals --forget {}", contents.tool))
             .into());

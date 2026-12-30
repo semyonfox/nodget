@@ -11,7 +11,7 @@ npm:prettier
   rules     may this source answer for it           src/tool/rules.rs
   adapter   exact version, every file, the facts    src/tool/{npm,pypi,cargo,golang,git,release}
   plan      all of it, under one number             src/tool/plan.rs
-  decision  a rule, an earlier yes, or a person     src/tool/{decisions,ask,waiting}.rs
+  decision  a rule, an earlier yes, or a person     src/tool/{decisions,trust,ask,waiting}.rs
   folder    built once from checked files           src/tool/folder.rs
   start     the tool takes over                     src/tool/flow.rs
 ```
@@ -71,7 +71,9 @@ Git hosts and user catalogs. See [Catalogs](catalogs.md).
 Every command can answer in JSON (`src/contract.rs`). A failure is a `Stop`
 with a reason, an exit code and the next command to try. The MCP server
 (`src/agent.rs`) starts the same program for each call, so both always behave
-the same. Approving needs a terminal or the local page. The page
+the same. Approving needs a terminal or the local page.
+Trust from an agent is limited to what `concerns` in `src/tool/trust.rs` finds
+nothing in, and to one project. The page
 (`src/page`) listens on this computer only, on a random port, and needs the
 one-time key from the link.
 

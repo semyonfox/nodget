@@ -26,6 +26,7 @@ use super::{
     sandbox::{self, Limits},
     seen,
     spec::{Origin, Parsed, ToolRef, parse, plain},
+    trust,
 };
 
 pub struct Request {
@@ -33,6 +34,8 @@ pub struct Request {
     pub args: Vec<String>,
     pub name: Option<String>,
     pub yes: bool,
+    /// whoever asks says the tool is trustworthy
+    pub trust: bool,
     pub options: Options,
     pub report: Option<PathBuf>,
 }
@@ -145,11 +148,11 @@ impl Session {
             .approved_before(tool, &options)?
             .map(|decision| {
                 let mut resolved = decision.resolved;
-                resolved.command = adapter::choose_command(
+                resolved.command = adapter::command_for(
                     tool,
                     &resolved.contents.commands,
                     &resolved.command,
-                    options.command.as_deref(),
+                    &options,
                 )?;
                 Ok::<_, NodgetError>(resolved)
             })
@@ -163,7 +166,7 @@ impl Session {
                 (Ok(resolved), _) => resolved,
                 (Err(error), Some(resolved)) if adapter::unreachable(&error) => {
                     eprintln!(
-                        "note: {}. Using {}, which you approved",
+                        "note: {}. Using {}, which was approved here",
                         crate::render_error(&error),
                         ask::short_version(&resolved.contents.version)
                     );
@@ -231,7 +234,12 @@ impl Session {
                 {
                     decisions::record(
                         &self.home,
-                        &Decision::new(plan, Scope::SafeUpdates, Via::SafeUpdate),
+                        &Decision {
+                            // it goes on counting for the same reason
+                            schema: earlier.schema.clone(),
+                            who: earlier.who.clone(),
+                            ..Decision::new(plan, Scope::SafeUpdates, Via::SafeUpdate)
+                        },
                     )?;
                 }
                 Ok((judged, plan.resolved.clone()))
@@ -248,8 +256,7 @@ impl Session {
                 } else {
                     return Err(ask::needs_approval(plan, &judged, yes));
                 };
-                let decision = Decision::new(plan, scope, via);
-                decisions::record(&self.home, &decision)?;
+                trust::record(&self.home, plan, scope, via, None)?;
                 // a refusal written while the question was open still counts
                 let judged = plan.judge(&self.home, &Rules::load()?)?;
                 if judged.standing == Standing::Refused {
@@ -261,7 +268,7 @@ impl Session {
     }
 
     pub(super) fn refusal(&self, plan: &Plan, judged: &Judged) -> NodgetError {
-        Stop::new(
+        let mut stop = Stop::new(
             StopCode::Refused,
             format!(
                 "{} is refused: {}",
@@ -270,8 +277,10 @@ impl Session {
             ),
         )
         .with("plan", &plan.id)
-        .with("reasons", &judged.reasons)
-        .into()
+        .with("reasons", &judged.reasons);
+        stop.next
+            .extend(trust::with_scripts(plan, judged, &self.rules));
+        stop.into()
     }
 
     /// The prepared folder, made now if it is not there yet.
@@ -416,6 +425,19 @@ fn run_inner(request: Request) -> Result<()> {
     let tool = session.exact_tool(&request.tool, Action::Run)?;
     let engine = request.options.engine.clone();
     let plan = session.plan(Action::Run, &tool, request.args, None, request.options)?;
+    if request.trust
+        && !ask::at_terminal()
+        && plan.judge(&session.home, &session.rules)?.standing != Standing::Allowed
+    {
+        let because = trust::give(&session, &plan, None)?;
+        // whoever asked has to know that something was saved
+        eprintln!(
+            "note: {}, {}. `nodget trust --forget {}` takes it back",
+            plan.pinned(),
+            because,
+            plan.resolved.contents.tool
+        );
+    }
     let (judged, resolved) = session.permit(&plan, request.yes)?;
     session.start(
         &resolved,
@@ -445,14 +467,24 @@ pub fn show_plan(action: Action, request: Request) -> Result<i32> {
         ),
         Standing::NeedsApproval => (
             StopCode::NeedsApproval.exit_code(),
-            format!(
-                "Needs approval. Nothing ran.\nNext: nodget approve {}",
-                plan.id
-            ),
+            if judged.agent_may_trust() && !ask::at_terminal() {
+                format!(
+                    "Not trusted yet. Nothing ran.\nNext: nodget trust {}",
+                    plan.id
+                )
+            } else {
+                format!(
+                    "Needs approval. Nothing ran.\nNext: nodget approve {}",
+                    plan.id
+                )
+            },
         ),
         Standing::Refused => (
             StopCode::Refused.exit_code(),
-            format!("Refused: {}", judged.reasons.join(". ")),
+            match trust::with_scripts(&plan, &judged, &session.rules) {
+                Some(next) => format!("Refused: {}\nNext: {next}", judged.reasons.join(". ")),
+                None => format!("Refused: {}", judged.reasons.join(". ")),
+            },
         ),
     };
     let text = crate::contract::answer(&plan.document(&judged), || {

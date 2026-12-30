@@ -18,6 +18,7 @@ use super::{
     plan::tool_of,
     rules::{self, Answer, Rule, Rules, SourceConfig},
     spec::{self, Origin},
+    trust,
 };
 
 /// Loosening a rule is an approval in advance, so it needs the same person.
@@ -115,6 +116,7 @@ pub fn show_rules() -> Result<String> {
         "default": user.default.unwrap_or(Answer::Ask),
         "min_age_hours": rules.min_age_seconds() / 3_600,
         "yes_flag": rules.yes_flag(),
+        "agent_trust": rules.agents_may_trust(),
         "cache_limit_mb": rules.cache_limit_bytes() / 1_000_000,
         "engine": user.engine,
         "shared_cache": user.shared_cache,
@@ -143,6 +145,14 @@ pub fn show_rules() -> Result<String> {
             format!(
                 "  --yes counts as an approval: {}",
                 if rules.yes_flag() { "yes" } else { "no" }
+            ),
+            format!(
+                "  Agents may trust ordinary tools for one project: {}",
+                if rules.agents_may_trust() {
+                    "yes"
+                } else {
+                    "no"
+                }
             ),
         ];
         if !user.off.is_empty() {
@@ -231,6 +241,13 @@ pub fn set_rule(key: &str, value: &str) -> Result<String> {
             }
             file.yes_flag = Some(on);
         }
+        "agent-trust" => {
+            let on = switch()?;
+            if on && file.agent_trust == Some(false) {
+                needs_person("letting agents trust tools")?;
+            }
+            file.agent_trust = Some(on);
+        }
         "cache-limit-mb" => file.cache_limit_mb = Some(number()?),
         "engine" => {
             file.engine = match value {
@@ -274,6 +291,7 @@ pub fn set_rule(key: &str, value: &str) -> Result<String> {
                     "default",
                     "wait-hours",
                     "yes-flag",
+                    "agent-trust",
                     "cache-limit-mb",
                     "engine",
                     "shared-cache",
@@ -405,14 +423,15 @@ pub fn approvals() -> Result<String> {
             }
             lines.extend(known.iter().map(|decision| {
                 format!(
-                    "{:<32} {:<14} {:<17} {}",
+                    "{:<32} {:<14} {:<19} {}, by {}",
                     terminal_safe(&decision.tool),
                     ask::short_version(&decision.version),
                     match decision.scope {
                         Scope::Exact => "this version",
                         Scope::SafeUpdates => "and routine updates",
                     },
-                    crate::time::plain_date(decision.at)
+                    crate::time::plain_date(decision.at),
+                    terminal_safe(&decision.who)
                 )
             }));
             lines.join("\n")
@@ -422,8 +441,9 @@ pub fn approvals() -> Result<String> {
 
 pub fn forget(tool: &str) -> Result<String> {
     let session = Session::open()?;
+    let trusted = trust::forget(&session.home, tool)?;
     let count = decisions::forget(&session.home, tool)?;
-    if count == 0 {
+    if count == 0 && !trusted {
         return stop(
             StopCode::NotFound,
             format!("nothing called `{tool}` is approved"),
@@ -521,11 +541,13 @@ pub fn capabilities() -> Result<String> {
         "sources": sources,
         "sandbox": super::sandbox::works_here(),
         "engines": Engine::ALL.into_iter().filter(|engine| has(engine.as_str())).map(Engine::as_str).collect::<Vec<_>>(),
-        "formats": ["nodget.error/1", "nodget.search/1", "nodget.device-search/2", "nodget.plan/1", "nodget.report/1", "nodget.prepared/1", "nodget.list/1", "nodget.update/1", "nodget.undo/1", "nodget.tools/1"],
+        "formats": ["nodget.error/1", "nodget.search/1", "nodget.device-search/2", "nodget.check/1", "nodget.plan/1", "nodget.trust/1", "nodget.report/1", "nodget.prepared/1", "nodget.list/1", "nodget.update/1", "nodget.undo/1", "nodget.tools/1"],
         "exit_codes": codes,
         "steps": [
             "nodget search \"what you need\" --json",
+            "nodget check <source>:<name> --json",
             "nodget plan run <source>:<name> --json -- <args>",
+            "nodget trust <plan> --reason \"why\" --json",
             "nodget apply <plan>",
         ],
         "contains_running_tools": false,

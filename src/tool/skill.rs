@@ -250,15 +250,18 @@ fn all_approved(mut waiting: Vec<Stop>) -> Result<()> {
         .collect();
     let approve = format!("nodget approve {}", ids.join(" "));
     let message = format!(
-        "{} tools need a person's approval. None of them ran",
+        "{} tools are not trusted or approved yet. None of them ran",
         waiting.len()
     );
     let plans: Vec<_> = waiting.iter().map(|stop| &stop.detail).collect();
-    Err(Stop::new(StopCode::NeedsApproval, message)
-        .with("plans", plans)
-        .next(approve)
-        .next(again)
-        .into())
+    let mut stop = Stop::new(StopCode::NeedsApproval, message).with("plans", plans);
+    if waiting
+        .iter()
+        .all(|one| one.detail.get("agent_may_trust") == Some(&json!(true)))
+    {
+        stop = stop.next(format!("nodget trust {}", ids.join(" ")));
+    }
+    Err(stop.next(approve).next(again).into())
 }
 
 fn run_line(pinned: &Pinned) -> String {

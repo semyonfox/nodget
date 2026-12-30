@@ -17,7 +17,7 @@ use crate::{
 };
 
 use super::{
-    adapter::{Options, choose_command},
+    adapter::{Options, command_for},
     files::FileCache,
     folder::{Prepared, Start},
     home,
@@ -216,7 +216,7 @@ fn finish(
     let bytes = cache.fetch_all(&files, &locations, login)?;
     let info = wheel::read(&cache.path(&file.digest))?;
     let commands: Vec<String> = info.commands.keys().cloned().collect();
-    let command = choose_command(tool, &commands, &tool.name, options.command.as_deref())?;
+    let command = command_for(tool, &commands, &tool.name, options)?;
 
     let mut facts = Facts {
         description: info.summary.as_deref().map(one_line),

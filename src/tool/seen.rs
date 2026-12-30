@@ -33,16 +33,24 @@ pub fn resolve(
     }
     let seen = open(&session.home, tool, options);
     if let Some(mut resolved) = seen.read() {
-        resolved.command = adapter::choose_command(
+        resolved.command = adapter::command_for(
             tool,
             &resolved.contents.commands,
             &resolved.command,
-            options.command.as_deref(),
+            options,
         )?;
         return Ok(resolved);
     }
     let resolved = adapter::resolve(tool, options, rules)?;
-    seen.keep(&resolved);
+    // half an answer is asked for again
+    if !resolved
+        .facts
+        .notices
+        .iter()
+        .any(|notice| notice.kind == "unchecked")
+    {
+        seen.keep(&resolved);
+    }
     Ok(resolved)
 }
 
@@ -62,6 +70,7 @@ fn open(home: &Home, tool: &ToolRef, options: &Options) -> Seen {
         tool.to_string(),
         options.allow_scripts,
         options.min_age,
+        options.look,
         platform(),
         env!("CARGO_PKG_VERSION"),
         sources,

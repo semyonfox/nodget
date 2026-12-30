@@ -2,4 +2,4 @@
 # ceilings may only go down. run .githooks/pre-commit --tighten after shrinking a file
 21657 src/catalog_providers.rs
 26292 src/search.rs
-46341 tests/cli.rs
+46291 tests/cli.rs

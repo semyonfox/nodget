@@ -25,6 +25,7 @@ use super::{
     rules::{Answer, Rules},
     sandbox::Limits,
     spec::ToolRef,
+    trust::{self, Concern},
 };
 
 const LIFETIME: u64 = 24 * 60 * 60;
@@ -86,9 +87,28 @@ pub struct Judged {
     pub decision: Option<Decision>,
     /// the program its new name would start instead of
     pub hides: Option<PathBuf>,
+    /// an agent's word allows it, and only here
+    pub project_only: bool,
+    /// what makes it a person's question, while it still is a question
+    pub concerns: Vec<Concern>,
 }
 
 impl Judged {
+    fn new(standing: Standing, reasons: Vec<String>) -> Self {
+        Self {
+            standing,
+            reasons,
+            decision: None,
+            hides: None,
+            project_only: false,
+            concerns: Vec::new(),
+        }
+    }
+
+    pub fn agent_may_trust(&self) -> bool {
+        self.standing == Standing::NeedsApproval && self.concerns.is_empty()
+    }
+
     /// What somebody typing this name out of habit has to know.
     pub fn warning(&self, plan: &Plan) -> Option<String> {
         let (name, program) = (plan.name.as_ref()?, self.hides.as_ref()?);
@@ -268,6 +288,13 @@ impl Plan {
             judged.reasons = judged.warning(self).into_iter().collect();
             judged.decision = None;
         }
+        if judged.project_only && self.action == Action::Install {
+            judged.standing = Standing::NeedsApproval;
+            judged.decision = None;
+        }
+        if judged.standing == Standing::NeedsApproval {
+            judged.concerns = trust::concerns(self, rules)?;
+        }
         Ok(judged)
     }
 
@@ -276,8 +303,16 @@ impl Plan {
         let facts = &self.resolved.facts;
         let next = match judged.standing {
             Standing::Allowed => json!(format!("nodget apply {}", self.id)),
+            Standing::NeedsApproval if judged.agent_may_trust() => {
+                json!(format!("nodget trust {}", self.id))
+            }
             Standing::NeedsApproval => json!(format!("nodget approve {}", self.id)),
             Standing::Refused => Value::Null,
+        };
+        let who = if judged.agent_may_trust() {
+            "an agent for this project, or a person"
+        } else {
+            "a person at a terminal, or a rule they wrote"
         };
         json!({
             "schema": "nodget.plan/1",
@@ -293,12 +328,15 @@ impl Plan {
             "answer": judged.standing,
             "reasons": judged.reasons,
             "next": next,
-            "who_can_approve": "a person at a terminal, or a rule they wrote",
+            "who_can_approve": who,
+            "agent_may_trust": judged.agent_may_trust(),
+            "concerns": judged.concerns,
             "tool_id": contents.id(),
             "first_time": self.since.is_none() && judged.decision.is_none(),
             "compared_with": self.since,
             "changes": self.changes,
             "notices": facts.notices,
+            "install_scripts": facts.install_scripts,
             "publisher": facts.publisher,
             "published_at": facts.published_at.map(time::rfc3339),
             "description": facts.description.as_deref().map(crate::display::terminal_safe),
@@ -340,20 +378,14 @@ pub fn judge(home: &Home, rules: &Rules, resolved: &Resolved) -> Result<Judged> 
     let contents = &resolved.contents;
     let verdict = rules.verdict(&contents.tool, Some(contents), &resolved.facts);
     if verdict.answer == Answer::Deny {
-        return Ok(Judged {
-            standing: Standing::Refused,
-            reasons: verdict.reasons,
-            decision: None,
-            hides: None,
-        });
+        return Ok(Judged::new(Standing::Refused, verdict.reasons));
     }
     let routine = !rules.always_asks(&contents.tool);
-    if let Some((decision, sentence)) = decisions::covering(home, resolved, routine)? {
+    if let Some(cover) = decisions::covering(home, resolved, routine)? {
         return Ok(Judged {
-            standing: Standing::Allowed,
-            reasons: vec![sentence],
-            decision: Some(decision),
-            hides: None,
+            decision: Some(cover.decision),
+            project_only: cover.project_only,
+            ..Judged::new(Standing::Allowed, vec![cover.sentence])
         });
     }
     let mut reasons = verdict.reasons;
@@ -365,12 +397,7 @@ pub fn judge(home: &Home, rules: &Rules, resolved: &Resolved) -> Result<Judged> 
         }
         Standing::NeedsApproval
     };
-    Ok(Judged {
-        standing,
-        reasons,
-        decision: None,
-        hides: None,
-    })
+    Ok(Judged::new(standing, reasons))
 }
 
 /// Clear away files from more than a day ago.

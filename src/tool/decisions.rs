@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, path::Path};
 
 use serde::{Deserialize, Serialize};
 
@@ -10,7 +10,10 @@ use super::{
     model::{Resolved, Weight},
     plan::Plan,
     spec::ToolRef,
+    trust,
 };
+
+const SCHEMA: &str = "nodget.decision/2";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -28,6 +31,8 @@ pub enum Via {
     Terminal,
     Page,
     Flag,
+    /// an agent, for one project
+    Agent,
     /// an earlier "and safe updates" that still held
     SafeUpdate,
 }
@@ -53,7 +58,7 @@ impl Decision {
     pub fn new(plan: &Plan, scope: Scope, via: Via) -> Self {
         let resolved = &plan.resolved;
         Self {
-            schema: "nodget.decision/1".to_string(),
+            schema: SCHEMA.to_string(),
             tool_id: resolved.contents.id(),
             tool: resolved.contents.tool.clone(),
             version: resolved.contents.version.clone(),
@@ -66,6 +71,11 @@ impl Decision {
             name: plan.name.clone(),
             resolved: resolved.clone(),
         }
+    }
+
+    /// Trust from 0.5.0, which had no file to be listed in and still counts.
+    pub fn is_earlier_trust(&self) -> bool {
+        self.scope == Scope::SafeUpdates && self.schema != SCHEMA
     }
 
     pub fn sentence(&self) -> String {
@@ -163,24 +173,51 @@ fn is_newer(new: &Resolved, old: &Resolved) -> bool {
         .is_some_and(|(new, old)| new >= old)
 }
 
+/// The yes that lets a tool run.
+pub struct Cover {
+    pub decision: Decision,
+    pub sentence: String,
+    /// an agent gave it, so it is worth nothing outside this project
+    pub project_only: bool,
+}
+
+impl Cover {
+    /// Nothing when the trust behind it was taken back or belongs elsewhere.
+    fn of(decision: Decision, trusted: &[trust::Entry], here: &Path) -> Option<Self> {
+        let entry = trust::behind(trusted, &decision, here);
+        if entry.is_none() && decision.scope == Scope::SafeUpdates && !decision.is_earlier_trust() {
+            return None;
+        }
+        // a yes to exact files stands on its own
+        let entry = entry.filter(|_| decision.scope == Scope::SafeUpdates);
+        Some(Self {
+            sentence: entry.map_or_else(|| decision.sentence(), trust::Entry::sentence),
+            project_only: entry.is_some_and(|entry| entry.project.is_some()),
+            decision,
+        })
+    }
+}
+
 /// A yes that covers this exact tool, or a "safe updates" yes that still
 /// holds for it.
-pub fn covering(
-    home: &Home,
-    resolved: &Resolved,
-    routine: bool,
-) -> Result<Option<(Decision, String)>> {
+pub fn covering(home: &Home, resolved: &Resolved, routine: bool) -> Result<Option<Cover>> {
     let id = resolved.contents.id();
-    let known = of(home, &resolved.contents.tool)?;
-    if let Some(exact) = known.iter().find(|decision| decision.tool_id == id) {
-        return Ok(Some((exact.clone(), exact.sentence())));
-    }
-    let Some(standing) = known
+    let trusted = trust::entries()?;
+    let here = trust::project_here()?;
+    let known: Vec<_> = of(home, &resolved.contents.tool)?
         .into_iter()
-        .find(|decision| routine && decision.scope == Scope::SafeUpdates)
+        .filter_map(|decision| Cover::of(decision, &trusted, &here))
+        .collect();
+    if let Some(exact) = known.iter().position(|cover| cover.decision.tool_id == id) {
+        return Ok(known.into_iter().nth(exact));
+    }
+    let Some(cover) = known
+        .into_iter()
+        .find(|cover| routine && cover.decision.scope == Scope::SafeUpdates)
     else {
         return Ok(None);
     };
+    let standing = &cover.decision;
     let risky = changes(&standing.resolved, resolved)
         .iter()
         .any(|change| change.risky);
@@ -206,10 +243,9 @@ pub fn covering(
     }
     let sentence = format!(
         "a safe update to {}, which {}",
-        standing.version,
-        standing.sentence()
+        standing.version, cover.sentence
     );
-    Ok(Some((standing, sentence)))
+    Ok(Some(Cover { sentence, ..cover }))
 }
 
 pub fn forget(home: &Home, tool: &str) -> Result<usize> {

@@ -166,6 +166,7 @@ fn update_one(session: &Session, name: &str, request: &UpdateRequest) -> Result<
         engine: old.engine.clone(),
         min_age: session.rules.min_age_seconds(),
         limits: None,
+        look: false,
     };
     let from = old.version().to_string();
     let mut resolved = match adapter::resolve(&wanted, &options, &session.rules) {

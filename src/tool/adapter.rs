@@ -12,7 +12,7 @@ use super::{
     files::FileCache,
     folder::Prepared,
     git, golang,
-    model::Resolved,
+    model::{Notice, Resolved, Weight},
     npm, osv, pypi, release,
     rules::Rules,
     spec::{Origin, ToolRef},
@@ -26,6 +26,8 @@ pub struct Options {
     pub min_age: u64,
     pub engine: Option<String>,
     pub limits: Option<super::sandbox::Limits>,
+    /// only the facts are wanted, so a library is as good as a tool
+    pub look: bool,
 }
 
 pub fn shared_cache(rules: &Rules) -> Option<String> {
@@ -49,6 +51,15 @@ pub fn resolve(tool: &ToolRef, options: &Options, rules: &Rules) -> Result<Resol
     osv::greet(tool, rules);
     let mut resolved = from_source(tool, options, rules)?;
     osv::note(tool, &mut resolved, rules);
+    if rules.bound_source(tool)?.is_none()
+        && let Some((other, why)) = crate::find::slip(tool.origin.as_str(), &tool.npm_name())
+    {
+        resolved.facts.notices.push(Notice::new(
+            "lookalike",
+            Weight::Warn,
+            format!("its name is {why} from {other}, which far more people use"),
+        ));
+    }
     Ok(resolved)
 }
 
@@ -132,6 +143,19 @@ pub fn prepare(
             format!("this Nodget cannot prepare {origin} tools yet"),
         )
         .into()),
+    }
+}
+
+/// The command to start, or none when nothing will be started.
+pub fn command_for(
+    tool: &ToolRef,
+    commands: &[String],
+    preferred: &str,
+    options: &Options,
+) -> Result<String> {
+    match choose_command(tool, commands, preferred, options.command.as_deref()) {
+        Err(_) if options.look => Ok(String::new()),
+        answer => answer,
     }
 }
 

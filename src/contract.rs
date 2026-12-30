@@ -48,7 +48,7 @@ impl StopCode {
 
     pub fn meaning(self) -> &'static str {
         match self {
-            Self::NeedsApproval => "a person has to approve this first",
+            Self::NeedsApproval => "nobody has said yes to this yet",
             Self::Refused => "a rule refused this",
             Self::NotFound => "no such name, or it could mean several things",
             Self::CannotRunHere => "this computer cannot run it",

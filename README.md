@@ -2,13 +2,38 @@
 
 Nodget is a tool manager, previously called GitX. It finds, checks and runs developer tools from npm, PyPI, crates.io, Go, Git and GitHub releases with one command.
 
-It is built for coding agents first, and for the people who decide what may run. An agent can search, plan and run tools that are allowed. A person approves exact files once in a terminal or browser. After that, the same files start with no question and no network.
+It is built for coding agents first, and for the people who decide what may run. An agent can search, plan and run tools that are allowed. It can also trust an ordinary tool for the project it works in. A person decides about anything unusual, in a terminal or browser. After either, the same files start with no question and no network.
 
 > Status: early, version 0.5.0. Commands may change before 1.0. Its automated checks pass on Linux, macOS and Windows, but most hands-on use has been on Linux. Read [Limits](#limits) before you run code you do not trust.
 
-## Shortest working example
+## Check, trust, run
 
-An agent plans a run without executing anything. Nodget returns JSON and exits with `10` because nobody has approved these exact files yet.
+These three commands are newer than 0.5.0, so for now they need a build from this repository.
+
+```bash
+nodget check npm:prettier          # one line, and nothing runs
+nodget trust npm:prettier          # it may run here, next time too
+nodget run npm:prettier -- --check README.md
+```
+
+`nodget run --trust npm:prettier -- --check README.md` does the last two at once.
+
+| `check` says | Exit code | An agent |
+| --- | --- | --- |
+| `fine` | `0` | Can trust it for this project |
+| `look first` | `10` | Shows the person why, with the command to go ahead |
+| `blocked` | `11` | Picks another tool |
+| `could not check` | `15` | Tries again later |
+
+`--details` adds the publisher, its age, install scripts, known problems and what changed since the version allowed here. `--json` gives the same as data.
+
+Trust is for one package and its publisher, and covers routine updates. Nodget asks again when the publisher changes, an install script appears, a release is less than a day old or an update brings a brand new package.
+
+**An agent's word counts in one project, a person's everywhere.** An agent cannot trust a name close to a better known one, a package younger than three months, an install script or a new publisher. Those facts come from the registry, so a persuasive README cannot change them. Everything trusted is in `~/.config/nodget/trust.toml`, with who said so and why. Delete an entry, or run `nodget trust --forget npm:prettier`, to be asked again.
+
+## Plan and approve
+
+For work where a person should see exact files first, an agent plans a run without executing anything. Nodget returns JSON and exits with `10` because nobody has said yes to these files yet. The outputs below are from 0.5.0, where only a person could.
 
 ```bash
 nodget plan run npm:prettier --json -- --check README.md
@@ -97,6 +122,8 @@ Tools still need their own runtime: Node.js and npm for npm tools, `uv` for PyPI
 | --- | --- |
 | Find a tool by what it does | `nodget search "pdf to markdown" --limit 3` |
 | Find a tool by author | `nodget search "by sharkdp" --limit 3` |
+| Check a package in one line | `nodget check npm:prettier` |
+| Trust it here, or see what is trusted | `nodget trust npm:prettier`, `nodget trust` |
 | Plan a run for an agent | `nodget plan run npm:prettier --json -- --check README.md` |
 | Approve a waiting plan | `nodget approve <plan>` |
 | Run an approved plan | `nodget apply <plan>` |
@@ -139,27 +166,29 @@ Use Nodget wherever an agent would otherwise run `npx`, `uvx`, `pipx`, `bunx`, `
 
 ```bash
 nodget search "convert heic to jpg" --limit 3 --json
+nodget check npm:prettier --json
 nodget plan run npm:prettier --json -- --check README.md
+nodget trust p_551ed79d01327b95 --reason "the formatter this project uses" --json
 nodget apply p_551ed79d01327b95 --report report.json
 ```
 
 | Exit code | Meaning | What the agent does |
 | --- | --- | --- |
 | `0` | Done, or plan is already allowed | Continue |
-| `10` | Needs a person's approval | Show the person `nodget approve <plan>` and stop |
+| `10` | Needs a yes | `nodget trust <plan>` when `agent_may_trust` is true. Otherwise show the person `nodget approve <plan>` and stop |
 | `11` | Refused by a rule | Pick another tool, do not work around it |
 | `12` | Name not found, or source missing | Search by what the tool should do |
 
 When a tool runs, stdout belongs to the tool and its own exit code is returned. Pass `--report report.json` so the agent can check `"ended_by": "tool"` versus `"ended_by": "nodget"`.
 
-You can also connect Nodget over MCP. It exposes `search`, `plan`, `apply`, `prepare`, `installed`, `update`, `undo` and `remove` with the same answers, and no tool can approve a plan:
+You can also connect Nodget over MCP. It exposes `search`, `check`, `trust`, `plan`, `apply`, `prepare`, `installed`, `update`, `undo` and `remove` with the same answers and the same limits on trust:
 
 ```bash
 claude mcp add nodget -- nodget mcp
 codex mcp add nodget -- nodget mcp    # untested
 ```
 
-We tested `nodget mcp` directly over JSON-RPC with `initialize` and `tools/list`, and it returned all 8 tools. Claude Code connects to it with the command above.
+We tested `nodget mcp` directly over JSON-RPC with `initialize` and `tools/list`, and it returned all its tools. Claude Code connects to it with the command above.
 
 For all exit codes, `nodget prepare` for multi-tool skills and a copy-paste agent skill, read [Using Nodget from an agent](docs/agents.md).
 
@@ -173,18 +202,18 @@ Nodget does not try to beat `npx` or `mise` at their own jobs. Pick the tool tha
 | Language versions | Leaves Node, Python and Go to `mise`, `uv` or your system | None | Core job |
 | Startup speed | Slower on cold runs, 0.2.0 measured about 0.16 s extra on cold npm and pnpm | Direct via npm | Starts tools a little faster than Nodget |
 | Discovery by need | Built-in search finds 41 of 50 everyday phrases, flags missing and lookalike names | Exact package name only | Registry name search |
-| First-run approval | Fixes exact files, checks OSV, asks once, blocks `--yes` by default | Runs after prompt or `-y` | Installs and runs trusted config |
+| First-run approval | Fixes exact files, checks OSV, needs one yes, blocks `--yes` by default | Runs after prompt or `-y` | Installs and runs trusted config |
 | Agent contract | `--json`, fixed exit codes, plan/approve/apply split, MCP server | No approval split | No approval split |
 | Update safety | Diffs publisher, scripts and new packages, stopped on 4 of 55 popular tools, offline `undo` | Re-fetches on demand | Upgrades versions, no risk-diff prompt |
 
-Use `mise` to manage language versions and when startup speed matters most. Use `npx` when you already know an npm package and trust it. Use Nodget when an agent or developer needs to find tools across ecosystems and keep a human approval step between a name and running code.
+Use `mise` to manage language versions and when startup speed matters most. Use `npx` when you already know an npm package and trust it. Use Nodget when an agent or developer needs to find tools across ecosystems and wants the facts checked between a name and running code.
 
 ## Limits
 
 - **Mostly used on Linux so far.** Every release is built and tried on Linux, macOS and Windows, on Intel and ARM, before it is published. Those are GitHub's build machines, so expect rough edges on a real Mac or Windows PC. The macOS and Windows programs are unsigned, and [Install](docs/install.md) says what that means for you.
 - **No code judgement.** Nodget shows publisher data, package lists, diffs and [OSV](https://osv.dev) reports. An approved tool can still be malicious.
 - **No default sandbox.** Tools run with your account's access unless you pass `--sandbox` or `--no-network`. Sandboxing uses bubblewrap on Linux only, and the tool can still write to the current folder. If the host blocks user namespaces, Nodget exits `13` instead of running unsandboxed.
-- **Same user boundary.** Because Nodget and a local agent both run as you, a hostile program running as you can edit `~/.config/nodget/rules.toml` or call `npm` directly. Run untrusted agents under a separate user or container with read-only rules.
+- **Same user boundary.** Because Nodget and a local agent both run as you, a hostile program running as you can edit `rules.toml` and `trust.toml` in `~/.config/nodget`, pretend to be a person or call `npm` directly. Run untrusted agents under a separate user or container with read-only rules.
 - **Search gaps.** Search finds 41 of 50 everyday phrases. Offline search ships with about 4,000 well-known tools and misses many smaller packages.
 - **No public Nodget registry yet.** `nodget:` packages and `nodget publish` need a self-hosted Nodget registry. The server is not in this repository.
 - **No `--yes` bypass.** `--yes` does not approve anything unless a person turns on `yes_flag = true` in their own rules file. See [Build servers](docs/cli-guide.md#build-servers).

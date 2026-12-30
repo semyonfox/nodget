@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use clap::{Args, Subcommand, ValueEnum};
 
+use super::trust::{CheckArgs, TrustArgs};
+
 use crate::{
     contract::StopCode,
     error::Result,
@@ -21,9 +23,21 @@ pub(super) enum ToolCommand {
     )]
     Run(RunArgs),
 
+    /// Say in one line whether a tool is all right. Runs nothing.
+    #[command(
+        after_help = "Examples:\n  nodget check npm:prettier\n  nodget check npm:prettier --details\n  nodget check pypi:ruff@0.14.0 --json\n\nExit code 0 means fine, 10 look at this first, 11 blocked, 15 that it could not be checked."
+    )]
+    Check(CheckArgs),
+
+    /// Trust a tool and its routine updates, or list what is trusted.
+    #[command(
+        after_help = "Examples:\n  nodget trust npm:prettier --reason \"the formatter this project uses\"\n  nodget trust p_0123456789abcdef\n  nodget trust\n  nodget trust --forget npm:prettier\n\nFrom a person at a terminal it counts everywhere. From an agent it counts in this project only, and not for a tool with anything unusual about it."
+    )]
+    Trust(TrustArgs),
+
     /// Work out exactly what would run, without running it.
     #[command(
-        after_help = "Examples:\n  nodget plan run npm:prettier --json -- --check README.md\n  nodget plan install pypi:ruff\n\nExit code 0 means it is already allowed, 10 that a person has to approve it, 11 that a rule refuses it."
+        after_help = "Examples:\n  nodget plan run npm:prettier --json -- --check README.md\n  nodget plan install pypi:ruff\n\nExit code 0 means it is already allowed, 10 that it needs a yes first, 11 that a rule refuses it."
     )]
     Plan(PlanArgs),
 
@@ -196,6 +210,10 @@ pub(super) struct RunArgs {
     /// Approve it without asking. Needs `yes-flag` on in your rules.
     #[arg(short = 'y', long)]
     yes: bool,
+
+    /// Say you know it is trustworthy, so it runs now and next time. At a terminal it still asks.
+    #[arg(long)]
+    trust: bool,
 
     /// Show what would run and stop.
     #[arg(short = 'n', long)]
@@ -398,6 +416,7 @@ impl ToolCommand {
                         args: command.args,
                         name: command.name,
                         yes: false,
+                        trust: false,
                         options: Options {
                             limits,
                             ..command.options.into()
@@ -412,6 +431,8 @@ impl ToolCommand {
                     std::process::exit(code)
                 }
             }
+            Self::Check(command) => command.execute(),
+            Self::Trust(command) => command.execute().map(Some),
             Self::Approve { plans } => tool::approve(&plans).map(Some),
             Self::Apply { plan, report } => tool::apply(&plan, report),
             Self::Install(command) => match system::tool(&command.tool) {
@@ -421,6 +442,7 @@ impl ToolCommand {
                     args: Vec::new(),
                     name: command.name,
                     yes: command.yes,
+                    trust: false,
                     options: command.options.into(),
                     report: None,
                 }),
@@ -520,6 +542,7 @@ impl RunArgs {
             args: self.args,
             name: None,
             yes: self.yes,
+            trust: self.trust,
             options: Options {
                 limits,
                 ..self.options.into()

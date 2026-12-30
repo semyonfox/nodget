@@ -215,7 +215,6 @@ fn legacy_cli_syntax_is_rejected() {
         vec!["x", "demo"],
         vec!["pkg", "demo"],
         vec!["package", "demo"],
-        vec!["check", "./fixtures/minimal-tool"],
         vec!["installed", "list"],
         vec!["uninstall", "demo"],
         vec!["toolchains"],
