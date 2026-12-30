@@ -17,7 +17,7 @@ Enterprise Linux 9 have. These files do not start on Alpine.
 ## Linux and macOS
 
 ```bash
-version=0.5.0
+version=0.6.0
 target=x86_64-unknown-linux-gnu   # from the table
 from=https://github.com/semyonfox/nodget/releases/download/v$version
 curl -fLO $from/nodget-v$version-$target.tar.gz
@@ -46,7 +46,7 @@ xattr -d com.apple.quarantine ~/.local/bin/nodget
 In PowerShell:
 
 ```powershell
-$version = "0.5.0"
+$version = "0.6.0"
 $target = "x86_64-pc-windows-msvc"   # from the table
 $from = "https://github.com/semyonfox/nodget/releases/download/v$version"
 curl.exe -fLO "$from/nodget-v$version-$target.zip"
@@ -67,7 +67,7 @@ the program, and Windows with Smart App Control on can block it.
 ## Check where a file was built
 
 ```bash
-gh attestation verify nodget-v0.5.0-x86_64-unknown-linux-gnu.tar.gz --repo semyonfox/nodget
+gh attestation verify nodget-v0.6.0-x86_64-unknown-linux-gnu.tar.gz --repo semyonfox/nodget
 ```
 
 Every archive also has the licences of what is inside, a CycloneDX parts list

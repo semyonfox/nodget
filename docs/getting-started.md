@@ -1,6 +1,6 @@
 # Getting started with Nodget
 
-This guide takes you from a fresh Nodget 0.5.0 binary to running tools from an AI agent and from your own terminal. Every output below comes from Nodget 0.5.0 on Linux in a clean throwaway home folder. Anything we have not tested is marked.
+This guide takes you from a fresh Nodget binary to running tools from an AI agent and from your own terminal. Every output below is real, from Linux in a clean throwaway home folder. The `check` and `trust` part comes from Nodget 0.6.0 and the rest from 0.5.0, so some answers have a few more fields now. Anything we have not tested is marked.
 
 ## 1. Check your setup
 
@@ -11,7 +11,7 @@ nodget --version
 ```
 
 ```text
-nodget 0.5.0
+nodget 0.6.0
 ```
 
 ```bash
@@ -42,6 +42,40 @@ It returns a single JSON document listing `"platform"`, `"sandbox"`, `"engines"`
 If you plan to install tools with `nodget install`, put `~/.nodget/bin` on your `PATH`. See [Install, update and remove](install.md) for shell lines and for moving from GitX 0.4.
 
 ## 2. Run the agent workflow first
+
+### Check, trust and run
+
+For an ordinary tool, an agent needs no person:
+
+```bash
+nodget check npm:prettier
+```
+
+```text
+fine: npm:prettier@3.10.3, by jlongster and lydell, through GitHub Actions, first release 9 years ago, this version 15 days ago. Nothing unusual
+Next: nodget trust npm:prettier@3.10.3
+```
+
+```bash
+nodget run --trust npm:prettier -- --check README.md
+```
+
+```text
+note: npm:prettier@3.10.3, claude-code trusted it in this project on 30 December 2026. `nodget trust --forget npm:prettier` takes it back
+Checking formatting...
+All matched files use Prettier code style!
+```
+
+The next run in this project needs no `--trust`. A name that is one letter off is not for an agent to trust, and `check` exits with `10`:
+
+```text
+look first: npm:prettierr@1.15.3-dev, its name is one letter away from prettier, which far more people use
+Next, for a person: nodget trust npm:prettierr@1.15.3-dev
+```
+
+[What an agent can trust](agents.md#what-an-agent-can-trust) has the whole list. The rest of this part is the longer way, where a person sees the exact files first.
+
+### Rules for every command
 
 Agents should never guess a package name and never block on an interactive prompt. Pass `--json` on every command.
 
@@ -136,7 +170,7 @@ Always keep the source prefix, such as `npm:`, `pypi:`, `cargo:`, `go:`, `releas
 nodget plan run npm:prettier --json -- --check README.md
 ```
 
-Exit code is `10`, meaning a person has to approve. Nothing runs. Nodget saves a plan that expires after 24 hours and prints JSON containing `"plan": "p_551ed79d01327b95"`, `"version": "3.10.3"`, `"publisher"`, `"packages": 1`, `"runs_install_scripts": false` and `"next": "nodget approve p_551ed79d01327b95"`.
+Exit code is `10`, meaning nobody has said yes yet. Nothing runs. Nodget saves a plan that expires after 24 hours and prints JSON containing `"plan": "p_551ed79d01327b95"`, `"version": "3.10.3"`, `"publisher"`, `"packages": 1`, `"runs_install_scripts": false` and `"next": "nodget approve p_551ed79d01327b95"`.
 
 Passing `--yes` does not bypass this check. Running `nodget run npm:prettier --yes --json` without a rule still exits `10` with `"message": "--yes is not an approval here. npm:prettier@3.10.3 needs a person's approval. Nothing ran"`.
 
@@ -200,14 +234,14 @@ All matched files use Prettier code style!
 
 ### Connect over MCP
 
-To give an agent Nodget as an MCP server with the same answers and no approve tool. Builds newer than 0.5.0 also have `check` and `trust`, see [Using Nodget from an agent](agents.md#check-and-trust):
+To give an agent Nodget as an MCP server with the same answers and no approve tool:
 
 ```bash
 claude mcp add nodget -- nodget mcp
 codex mcp add nodget -- nodget mcp    # untested
 ```
 
-We tested `nodget mcp` over stdin JSON-RPC with `initialize` and `tools/list`. It exposes `search`, `plan`, `apply`, `prepare`, `installed`, `update`, `undo` and `remove`.
+We tested `nodget mcp` over stdin JSON-RPC with `initialize` and `tools/list`. It exposes `search`, `check`, `trust`, `plan`, `apply`, `prepare`, `installed`, `update`, `undo` and `remove`.
 
 ## 3. Search and run tools from a terminal
 

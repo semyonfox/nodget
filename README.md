@@ -4,11 +4,9 @@ Nodget is a tool manager, previously called GitX. It finds, checks and runs deve
 
 It is built for coding agents first, and for the people who decide what may run. An agent can search, plan and run tools that are allowed. It can also trust an ordinary tool for the project it works in. A person decides about anything unusual, in a terminal or browser. After either, the same files start with no question and no network.
 
-> Status: early, version 0.5.0. Commands may change before 1.0. Its automated checks pass on Linux, macOS and Windows, but most hands-on use has been on Linux. Read [Limits](#limits) before you run code you do not trust.
+> Status: early, version 0.6.0. Commands may change before 1.0. Its automated checks pass on Linux, macOS and Windows, but most hands-on use has been on Linux. Read [Limits](#limits) before you run code you do not trust.
 
 ## Check, trust, run
-
-These three commands are newer than 0.5.0, so for now they need a build from this repository.
 
 ```bash
 nodget check npm:prettier          # one line, and nothing runs
@@ -33,23 +31,24 @@ Trust is for one package and its publisher, and covers routine updates. Nodget a
 
 ## Plan and approve
 
-For work where a person should see exact files first, an agent plans a run without executing anything. Nodget returns JSON and exits with `10` because nobody has said yes to these files yet. The outputs below are from 0.5.0, where only a person could.
+For work where a person should see exact files first, an agent plans a run without executing anything. Nodget returns JSON and exits with `10` because nobody has said yes to these files yet. An agent may trust Prettier for its project, so `next` offers that. Here a person approves it instead.
 
 ```bash
 nodget plan run npm:prettier --json -- --check README.md
 ```
 
-Real output from Nodget 0.5.0, trimmed to the main fields, exit code `10`:
+Real output from Nodget 0.6.0, trimmed to the main fields, exit code `10`:
 
 ```json
 {
   "action": "run",
+  "agent_may_trust": true,
   "answer": "needs_approval",
   "command": "prettier",
   "download_bytes": 3320483,
-  "next": "nodget approve p_551ed79d01327b95",
+  "next": "nodget trust p_9739692e09b4db66",
   "packages": 1,
-  "plan": "p_551ed79d01327b95",
+  "plan": "p_9739692e09b4db66",
   "publisher": {
     "from_ci": true,
     "name": "GitHub Actions",
@@ -65,7 +64,7 @@ Real output from Nodget 0.5.0, trimmed to the main fields, exit code `10`:
 A person reviews the card and approves that plan once in their terminal:
 
 ```bash
-nodget approve p_551ed79d01327b95
+nodget approve p_9739692e09b4db66
 ```
 
 ```text
@@ -73,19 +72,19 @@ Run npm:prettier 3.10.3
 First time on this computer
 What    Prettier is an opinionated code formatter
 Who     jlongster and lydell, through GitHub Actions, first release 9 years ago
-When    12 days ago, on 14 December 2026
+When    15 days ago, on 14 December 2026
 Size    3.3 MB, 1 package
 Reach   everything you can: your files, your programs and the network
 With    --check README.md
 Go ahead?  [y] yes, this version  [a] yes, and routine updates  [n] no  [?] more: y
 Allowed: you approved it just now
-Next: nodget apply p_551ed79d01327b95
+Next: nodget apply p_9739692e09b4db66
 ```
 
 The agent applies the plan. Future runs of those exact files start straight away, offline as well.
 
 ```bash
-nodget apply p_551ed79d01327b95
+nodget apply p_9739692e09b4db66
 ```
 
 ```text
@@ -168,8 +167,8 @@ Use Nodget wherever an agent would otherwise run `npx`, `uvx`, `pipx`, `bunx`, `
 nodget search "convert heic to jpg" --limit 3 --json
 nodget check npm:prettier --json
 nodget plan run npm:prettier --json -- --check README.md
-nodget trust p_551ed79d01327b95 --reason "the formatter this project uses" --json
-nodget apply p_551ed79d01327b95 --report report.json
+nodget trust p_9739692e09b4db66 --reason "the formatter this project uses" --json
+nodget apply p_9739692e09b4db66 --report report.json
 ```
 
 | Exit code | Meaning | What the agent does |
@@ -225,7 +224,7 @@ Run `nodget --help` or `nodget <command> --help` for flags and examples.
 
 | Document | Covers |
 | --- | --- |
-| [Getting started](docs/getting-started.md) | Step-by-step walkthrough with real 0.5.0 outputs |
+| [Getting started](docs/getting-started.md) | Step-by-step walkthrough with real outputs |
 | [Using Nodget from an agent](docs/agents.md) | JSON contract, every exit code, MCP and a skill to copy |
 | [CLI guide](docs/cli-guide.md) | Every command, source prefix, rule and setting |
 | [Install, update and remove](docs/install.md) | Downloads, checksums, GitX 0.4 migration and uninstall |

@@ -9,6 +9,7 @@ use super::{
     home::{self, Home},
     model::{Resolved, Weight},
     plan::Plan,
+    rules::Rules,
     spec::ToolRef,
     trust,
 };
@@ -200,9 +201,17 @@ impl Cover {
 
 /// A yes that covers this exact tool, or a "safe updates" yes that still
 /// holds for it.
-pub fn covering(home: &Home, resolved: &Resolved, routine: bool) -> Result<Option<Cover>> {
+pub fn covering(
+    home: &Home,
+    rules: &Rules,
+    resolved: &Resolved,
+    routine: bool,
+) -> Result<Option<Cover>> {
     let id = resolved.contents.id();
-    let trusted = trust::entries()?;
+    let mut trusted = trust::entries()?;
+    if !rules.agents_may_trust() {
+        trusted.retain(|entry| entry.given_by != trust::Giver::Agent);
+    }
     let here = trust::project_here()?;
     let known: Vec<_> = of(home, &resolved.contents.tool)?
         .into_iter()

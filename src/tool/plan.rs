@@ -381,7 +381,7 @@ pub fn judge(home: &Home, rules: &Rules, resolved: &Resolved) -> Result<Judged> 
         return Ok(Judged::new(Standing::Refused, verdict.reasons));
     }
     let routine = !rules.always_asks(&contents.tool);
-    if let Some(cover) = decisions::covering(home, resolved, routine)? {
+    if let Some(cover) = decisions::covering(home, rules, resolved, routine)? {
         return Ok(Judged {
             decision: Some(cover.decision),
             project_only: cover.project_only,

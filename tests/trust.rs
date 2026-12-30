@@ -112,7 +112,10 @@ fn an_agent_cannot_trust_what_a_stranger_could_have_planted() {
     assert!(!pc.path("trust.toml").exists());
 
     assert_eq!(work(&["check", "npm:greeter-tool"]).0, 0);
+    assert_eq!(work(&["trust", "npm:greeter-tool"]).0, 0);
     assert_eq!(work(&["rules", "set", "agent-trust", "off"]).0, 0);
+    // that also ends what agents trusted before
+    assert_eq!(work(&["run", "npm:greeter-tool"]).0, 10);
     assert_eq!(work(&["trust", "npm:greeter-tool"]).0, 10);
     assert_eq!(work(&["rules", "set", "agent-trust", "on"]).0, 10);
 }

@@ -5,8 +5,6 @@ anything unusual to a person or their rules.
 
 ## Check and trust
 
-These are newer than 0.5.0.
-
 ```bash
 nodget check npm:prettier                 # one line
 nodget check npm:prettier --details       # everything known
@@ -63,8 +61,9 @@ reason = "the formatter this project uses"
 
 Remove `project` to make it count everywhere. Delete the entry, or run
 `nodget trust --forget npm:prettier`, to be asked again. `nodget rules set
-agent-trust off` leaves all trust to people, and a project can set
-`agent_trust = false` in `.nodget/rules.toml`.
+agent-trust off` leaves all trust to people and stops what agents trusted
+before. A project can do the same with `agent_trust = false` in
+`.nodget/rules.toml`.
 
 ## What runs without trust
 
